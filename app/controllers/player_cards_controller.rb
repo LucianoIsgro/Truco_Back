@@ -1,7 +1,7 @@
 class PlayerCardsController < ApplicationController
     before_action :set_player_card, only: [:show,:destroy]
     before_action :set_game, only:[:create,:dropped_by_game]
-    before_action :set_player, only: [:create,:drop_player_card,:get_player_cards,:dropped,:reset,:dropped_by_game]
+    before_action :set_player, only: [:create,:drop_player_card,:get_player_cards,:dropped,:reset]
     before_action :set_card, only: [:drop_player_card]
 
     def set_game
@@ -73,7 +73,6 @@ class PlayerCardsController < ApplicationController
 
         respond_to do |format|
             if @player_card.update(player_card_params)
-                broadcast_board_update(current_game)
                 format.json {render status: 200, json: @player_card}
             else
               format.json {render status: 400, json: {message: @player_card.errors.full_messages}}
@@ -128,7 +127,6 @@ class PlayerCardsController < ApplicationController
 
     def reset
         PlayerCard.where(player_id: @player.id).destroy_all
-        broadcast_board_update(current_game)
 
         respond_to do |format|
             format.json { render status: 200, json: {message: "Cartas reiniciadas"} }
@@ -136,7 +134,11 @@ class PlayerCardsController < ApplicationController
     end
 
     def dropped_by_game
-        dropped_by_player = board_state_payload(@game)
+        dropped_by_player = {}
+        @game.players.each do |player|
+            player_cards = PlayerCard.where(player_id: player.id, dropped: true).order(:order)
+            dropped_by_player[player.id] = player_cards.map { |pc| Card.find_by(id: pc.card_id) }.compact
+        end
 
         respond_to do |format|
             format.json { render status: 200, json: dropped_by_player }
@@ -158,32 +160,4 @@ class PlayerCardsController < ApplicationController
     def player_card_params
         params.permit(:dropped,:order);
     end
-
-    def current_game
-        return @game if defined?(@game) && @game.present?
-        return @current_game if defined?(@current_game)
-        @current_game = @player&.player_games&.order(created_at: :desc)&.first&.game
-    end
-
-    def board_state_payload(game)
-        return {} unless game.present?
-
-        game.players.each_with_object({}) do |player, acc|
-            player_cards = PlayerCard.where(player_id: player.id, dropped: true).order(:order)
-            acc[player.id] = player_cards.map { |pc| Card.find_by(id: pc.card_id) }.compact
-        end
-    end
-
-    def broadcast_board_update(game)
-        return unless game.present?
-
-        GameChannel.broadcast_to(
-            game,
-            {
-                type: 'board_update',
-                dropped_cards: board_state_payload(game)
-            }
-        )
-    end
-
 end

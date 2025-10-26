@@ -43,5 +43,4 @@ Rails.application.routes.draw do
       delete :reset
     end
   end
-  mount ActionCable.server => '/cable'
 end
