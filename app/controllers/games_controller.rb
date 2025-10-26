@@ -53,11 +53,9 @@ class GamesController < ApplicationController
     end
 
     def show
-
         respond_to do |format|
         format.json{render status: 200, json: @game}
         end
-    
     end
 
     def create

@@ -33,14 +33,15 @@ Rails.application.routes.draw do
     post '/deal', to: 'games#deal'
     delete '/leave', to: 'player_games#delete_player_game'
     post 'player_cards/:id', to:'player_cards#create'
+    get '/dropped_cards', to: 'player_cards#dropped_by_game'
   end
   
   resources :player_games
 
-  resources :player_cards 
-  
-  
-  
-  
-
+  resources :player_cards do
+    collection do
+      delete :reset
+    end
+  end
+  mount ActionCable.server => '/cable'
 end
